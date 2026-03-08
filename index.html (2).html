@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky's Direct Stream Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .gradient-bg { background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d); }
+        video { border-radius: 1rem; background: #000; width: 100%; max-width: 600px; transform: scaleX(-1); }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen p-4 flex flex-col items-center">
+
+    <div class="max-w-2xl w-full">
+        <!-- Header -->
+        <header class="text-white text-center mb-8">
+            <h1 class="text-3xl font-bold">Wireless Camera & Mic Hub</h1>
+            <p class="opacity-80">Lucky, bina kisi app download ke stream karein</p>
+        </header>
+
+        <!-- Role Selection -->
+        <div id="setup-panel" class="glass p-8 rounded-3xl shadow-2xl text-center">
+            <h2 class="text-xl font-bold mb-6 text-gray-800">Aap is device ko kya banana chahte hain?</h2>
+            <div class="grid grid-cols-1 gap-4">
+                <button onclick="initRole('sender')" class="bg-indigo-600 text-white p-4 rounded-2xl font-bold hover:scale-105 transition">
+                    📱 Ye mera MOBILE hai (Camera bhejo)
+                </button>
+                <button onclick="initRole('receiver')" class="bg-emerald-600 text-white p-4 rounded-2xl font-bold hover:scale-105 transition">
+                    💻 Ye mera PC hai (Video dekho)
+                </button>
+            </div>
+            <p class="mt-4 text-xs text-gray-500">Note: Dono devices par same URL open hona chahiye.</p>
+        </div>
+
+        <!-- Interface for Streaming -->
+        <div id="stream-panel" class="hidden glass p-6 rounded-3xl shadow-2xl">
+            <div id="status" class="text-center mb-4 font-bold text-indigo-600 italic">Connecting...</div>
+            <video id="main-video" autoplay playsinline muted></video>
+            
+            <div class="mt-6 space-y-4">
+                <div id="sender-controls" class="hidden">
+                    <p class="text-sm text-center text-gray-600 mb-2 font-semibold">🔴 Aapka Mobile Stream kar raha hai...</p>
+                    <button onclick="location.reload()" class="w-full bg-red-500 text-white py-3 rounded-xl font-bold">Stop Stream</button>
+                </div>
+                
+                <div id="receiver-controls" class="hidden">
+                    <p class="text-sm text-center text-gray-600 mb-2 font-semibold">📺 PC View: Intezar karein...</p>
+                    <button onclick="unmute()" class="w-full bg-blue-500 text-white py-3 rounded-xl font-bold">Unmute Audio</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PeerJS Library for P2P Connection (No Server needed) -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <script>
+        let peer;
+        let conn;
+        let currentStream;
+        const peerId = "lucky-unique-stream-12345"; // Dono devices ke liye common ID
+
+        function initRole(role) {
+            document.getElementById('setup-panel').classList.add('hidden');
+            document.getElementById('stream-panel').classList.remove('hidden');
+            
+            if (role === 'sender') {
+                setupSender();
+            } else {
+                setupReceiver();
+            }
+        }
+
+        // --- SENDER (MOBILE) LOGIC ---
+        async function setupSender() {
+            document.getElementById('sender-controls').classList.remove('hidden');
+            document.getElementById('status').innerText = "Mobile: Camera dhund raha hoon...";
+
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "user" }, 
+                    audio: true 
+                });
+                document.getElementById('main-video').srcObject = currentStream;
+
+                peer = new Peer(); // Random ID for sender
+                peer.on('open', (id) => {
+                    document.getElementById('status').innerText = "Connecting to PC...";
+                    const call = peer.call(peerId, currentStream); // Call the PC
+                    document.getElementById('status').innerText = "Streaming to PC! ✅";
+                });
+            } catch (err) {
+                alert("Camera permission deni hogi!");
+            }
+        }
+
+        // --- RECEIVER (PC) LOGIC ---
+        function setupReceiver() {
+            document.getElementById('receiver-controls').classList.remove('hidden');
+            document.getElementById('status').innerText = "PC: Intezar kar raha hoon...";
+
+            peer = new Peer(peerId); // PC has the Fixed ID
+
+            peer.on('open', (id) => {
+                document.getElementById('status').innerText = "PC Taiyar hai! Mobile se connect karein.";
+            });
+
+            peer.on('call', (call) => {
+                call.answer(); // Answer the call
+                call.on('stream', (remoteStream) => {
+                    const video = document.getElementById('main-video');
+                    video.srcObject = remoteStream;
+                    document.getElementById('status').innerText = "Live Connected! 🎥";
+                });
+            });
+        }
+
+        function unmute() {
+            const video = document.getElementById('main-video');
+            video.muted = false;
+        }
+    </script>
+</body>
+</html>
